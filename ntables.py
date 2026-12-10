@@ -1,32 +1,26 @@
 import ntcore
 import util
 import time
-from enum import Enum
 from ultralytics.engine.results import Results  # type: ignore
 
-nt_inst = ntcore.NetworkTableInstance.getDefault()
+nt_inst = ntcore.NetworkTableInstance.get_default()
 
-pub_sub_options = ntcore.PubSubOptions(sendAll=True)
+pub_sub_options = ntcore.PubSubOptions(send_all=True)
 
-table = nt_inst.getTable("object_detection")
-distance_topic = table.getDoubleArrayTopic("distance").publish(options=pub_sub_options)
-x_angle_offset_topic = table.getDoubleArrayTopic("x_offset").publish(
+table = nt_inst.get_table("object_detection")
+distance_topic = table.get_double_array_topic("distance").publish(options=pub_sub_options)
+x_angle_offset_topic = table.get_double_array_topic("x_offset").publish(
     options=pub_sub_options
 )
-y_angle_offset_topic = table.getDoubleArrayTopic("y_offset").publish(
+y_angle_offset_topic = table.get_double_array_topic("y_offset").publish(
     options=pub_sub_options
 )
-object_class_topic = table.getStringArrayTopic("class").publish(options=pub_sub_options)
-camera_index_topic = table.getIntegerArrayTopic("index").publish(
+object_class_topic = table.get_string_array_topic("class").publish(options=pub_sub_options)
+camera_index_topic = table.get_integer_array_topic("index").publish(
     options=pub_sub_options
 )
-latency_topic = table.getDoubleArrayTopic("latency").publish(options=pub_sub_options)
-flippy_topic = table.getBooleanTopic("flippy").publish(options=pub_sub_options)
-
-
-class ObjClasses(Enum):
-    ALGAE = 0
-    CORAL = 1
+latency_topic = table.get_double_array_topic("latency").publish(options=pub_sub_options)
+flippy_topic = table.get_boolean_topic("flippy").publish(options=pub_sub_options)
 
 
 # distance: list[float] = []
@@ -37,8 +31,8 @@ camera_index: list[int] = []
 latency_list: list[float] = []
 last_flippy: bool = False
 
-nt_inst.startClient4("Coprocessor")
-nt_inst.setServerTeam(972)
+nt_inst.set_server_team(972)
+nt_inst.start_client("Coprocessor")
 
 
 def publish_distance() -> None:
@@ -85,21 +79,22 @@ def add_results(results: list[Results], start_time: float, index: int) -> None:
             camera_index.pop(i)
             latency_list.pop(i)
         i -= 1
+
     # Add new values to arrays: iterates over ALL detections, not just the first one
     for result in results:
         boxes = result.boxes
         if boxes is None or len(boxes) == 0:
             continue
-        # Iterate over each individual detection in the result
+
         for box_idx in range(len(boxes)):
             xyxy = boxes.xyxy[box_idx]
             cls_id = int(boxes.cls[box_idx].cpu().numpy())
             x_offset.append(util.get_x_offset_deg_single(xyxy, boxes.orig_shape))
             y_offset.append(util.get_y_offset_deg_single(xyxy, boxes.orig_shape))
-            # distance.append(util.get_distance(box))
             object_class.append(result.names[cls_id])
             camera_index.append(index)
             latency_list.append(time.time() - start_time)
+
     # Publish values to NetworkTables
     # publish_distance()
     publish_x_angle_offset()
